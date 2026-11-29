@@ -1005,6 +1005,26 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
             return f"(and {ip_fallback} {mask_fallback})"
         return None
 
+    @staticmethod
+    def _field_constraints_before_elimination(
+        smt_input: str, target_names: Set[str], device: str
+    ) -> str:
+        """Recover actual field constraints before solve-eqs removes variables.
+
+        Constant propagation retains defining equalities, but can discard a
+        field made irrelevant by its siblings. Never restore that field from
+        its original configuration value.
+        """
+        propagation_input = smt_input.replace(
+            build_smt_simplify_command(),
+            build_smt_simplify_command(("simplify", "propagate-values")),
+        )
+        output = require_successful_z3_output(
+            run_z3_text(propagation_input),
+            f"field constant propagation {sorted(target_names)} on device {device}",
+        )
+        return extract_config_constraints_from_z3_goal(output, target_names) or "empty"
+
     def _check_subspec_field_level_from_line_level(
         self,
         target_config_name: str,
@@ -1058,6 +1078,13 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
             assertion
             for config_name, assertion, _ in parsed_equalities
             if config_name not in target_fields_to_comment
+        )
+        propagation_input = "\n".join(
+            [
+                *smt2_content,
+                f"(assert {line_subspec_smt2})",
+                build_smt_simplify_command(),
+            ]
         )
 
         # Preserve line constraints that do not mention any Config field.
@@ -1117,7 +1144,12 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
                 )
                 return True
             if status == "sat":
-                return False
+                # Negating the line goal can fail on unrelated routing state.
+                # If sibling propagation removes every target field, that
+                # counterexample does not establish an impact of this field.
+                return self._field_constraints_before_elimination(
+                    propagation_input, target_fields_to_comment, device
+                ) == "empty"
             raise RuntimeError(
                 f"Unexpected Z3 result for field impact check "
                 f"{target_config_name} on device {device}: {status or output}"
@@ -1204,6 +1236,10 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
                 result,
                 f"field simplification {target_config_name} on device {device}",
             )
+            if target_config_name not in _CONFIG_NAME_PATTERN.findall(output):
+                return self._field_constraints_before_elimination(
+                    smt_input, {target_config_name}, device
+                )
             field_subspec = extract_config_constraints_from_z3_goal(
                 output,
                 {target_config_name},
@@ -1218,7 +1254,9 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
                     is_pair=False,
                     intermediate_dir=self.field_level_intermediate_dir,
                 )
-            return fallback
+            return self._field_constraints_before_elimination(
+                smt_input, {target_config_name}, device
+            )
         except Exception as error:
             raise RuntimeError(
                 f"Failed to simplify field {target_config_name} on device "
@@ -1293,6 +1331,10 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
                 f"pair simplification ({ip_var_name}, {mask_var_name}) "
                 f"on device {device}",
             )
+            if not target_names.issubset(_CONFIG_NAME_PATTERN.findall(output)):
+                return self._field_constraints_before_elimination(
+                    smt_input, target_names, device
+                )
             pair_subspec = extract_config_constraints_from_z3_goal(
                 output,
                 target_names,
@@ -1307,7 +1349,9 @@ class SubspecSimplifier(LocalAgSubspecSimplifierMixin):
                     is_pair=True,
                     intermediate_dir=self.field_level_intermediate_dir,
                 )
-            return fallback
+            return self._field_constraints_before_elimination(
+                smt_input, target_names, device
+            )
         except Exception as error:
             raise RuntimeError(
                 f"Failed to simplify pair ({ip_var_name}, {mask_var_name}) "
