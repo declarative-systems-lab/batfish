@@ -48,10 +48,10 @@ mkdir -p "${RESULT_DIR}"
 BENCHMARK_NAMES=(Bics Columbus USCarrier Internet2)
 BENCHMARK_IDS=(bics columbus uscarrier internet2)
 BENCHMARK_PATHS=(
-    "benchmarks/Internet2"
     "benchmarks/Bics/bgp"
     "benchmarks/Columbus/bgp"
     "benchmarks/USCarrier/bgp"
+    "benchmarks/Internet2"
 )
 
 failures=()
