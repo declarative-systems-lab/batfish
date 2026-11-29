@@ -113,6 +113,13 @@ dependencies are installed by `install.sh`.
 
 ## Repository Layout
 
+SpecLens builds on Batfish/Minesweeper commit `6128b04` (March 16, 2021), tagged
+`2021-03-16-minesweeper`. The implementation sizes reported in the paper refer to
+our initial submission: 7,769 lines of Python in the then-existing `speclens/`
+directory and 3,419 lines of Java extensions and modifications to that upstream
+baseline. Subsequent refactoring added code while retaining the overall
+framework; these historical counts do not describe the current tree.
+
 - `projects/`: Batfish and Minesweeper source code
 - `speclens/`: SpecLens implementation and pipeline tools
 - `benchmarks/`: benchmark configurations and properties
