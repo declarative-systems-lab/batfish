@@ -127,6 +127,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="run all subspecification workflows",
     )
     parser.add_argument(
+        "--check-equivalence",
+        action="store_true",
+        help="check SubSpec/NoScope after NoScope and before FullSym (requires --all)",
+    )
+    parser.add_argument(
         "-c",
         "--community",
         action="store_true",
@@ -191,6 +196,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         or options.all
     ):
         options.subspec = True
+    if options.check_equivalence and not options.all:
+        parser.error("--check-equivalence requires --all")
     return options
 
 
@@ -462,6 +469,8 @@ def run_speclens(
         command.append("--fullsym")
     if options.all:
         command.append("--all")
+    if options.check_equivalence:
+        command.append("--check-equivalence")
     if options.community:
         command.append("--community")
     command.extend(

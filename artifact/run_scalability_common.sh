@@ -79,6 +79,7 @@ SUMMARY_CSV="${RESULT_DIR}/benchmark_summary.csv"
 mkdir -p "${RESULT_DIR}"
 
 failures=()
+equivalence_failures=()
 report_count=0
 for index in "${!VALUES[@]}"; do
     value="${VALUES[index]}"
@@ -101,6 +102,7 @@ for index in "${!VALUES[@]}"; do
     command=(
         python3 "${ROOT_DIR}/run_benchmark.py"
         --all
+        --check-equivalence
         --property 1
         --benchmark "${BENCHMARK}"
         --threads "${threads}"
@@ -118,6 +120,7 @@ for index in "${!VALUES[@]}"; do
     done < <(find "${point_output_dir}" -name benchmark_time.csv -type f | sort)
     if ((${#reports[@]} != 1)); then
         echo "[!] Expected one timing report for point ${value}, found ${#reports[@]}." >&2
+        equivalence_failures+=("${value}")
         continue
     fi
     if ((report_count == 0)); then
@@ -127,6 +130,15 @@ for index in "${!VALUES[@]}"; do
         'NR == 2 { $1 = benchmark; $2 = case_name; print }' \
         "${reports[0]}" >> "${SUMMARY_CSV}"
     ((report_count += 1))
+
+    # The pipeline already checked after NoScope, before FullSym. Read that
+    # result silently; never repeat verification or change the timing CSV.
+    if ! python3 "${ROOT_DIR}/artifact/check_subspec_equivalence.py" \
+        "${reports[0]%/*}" \
+        --threads "${threads}" \
+        --report-only; then
+        equivalence_failures+=("${value}")
+    fi
 done
 
 if ((report_count == 0)); then
@@ -150,3 +162,7 @@ if ((${#failures[@]} > 0)); then
 fi
 echo "[✓] Timing data: ${SUMMARY_CSV}"
 echo "[✓] Figures: ${RESULT_DIR}/figures/fig-scalability-${BENCHMARK}.png and .pdf"
+if ((${#equivalence_failures[@]} > 0)); then
+    echo "[!] SubSpec equivalence failed or remains unverified at points: ${equivalence_failures[*]}" >&2
+    exit 1
+fi

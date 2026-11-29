@@ -203,6 +203,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="enable community subspecification in selected stages",
     )
     parser.add_argument(
+        "--check-equivalence",
+        action="store_true",
+        help="check SubSpec/NoScope before FullSym, outside stage timings (requires --all)",
+    )
+    parser.add_argument(
         "--threads",
         type=_positive_int,
         default=DEFAULT_THREADS,
@@ -407,6 +412,8 @@ def validate_inputs(work_directory: Path, steps: Sequence[Step]) -> None:
 
 def validate_options(options: argparse.Namespace) -> None:
     run_subspec, run_noscope, _ = _selected_stages(options)
+    if options.check_equivalence and not (run_subspec and run_noscope):
+        raise ValueError("--check-equivalence requires --all")
     if options.internet2 and not (run_subspec or run_noscope):
         raise ValueError(
             "--internet2 requires --subspec or --noscope because "
@@ -748,6 +755,21 @@ def _report_subspec_output(step: Step, work_directory: Path) -> None:
     )
 
 
+def run_subspec_equivalence(work_directory: Path, threads: int) -> bool:
+    """Run verification synchronously between workflows, without a stage timer."""
+    command = [
+        sys.executable, "-u",
+        str(PROJECT_ROOT.parent / "artifact" / "check_subspec_equivalence.py"),
+        str(work_directory), "--threads", str(threads),
+    ]
+    try:
+        sys.stdout.flush()
+        return subprocess.run(command, check=False).returncode == 0
+    except OSError as error:
+        print(f"[✗] Failed: SubSpec and SubSpec_NS Equivalence Check ({error})", file=sys.stderr)
+        return False
+
+
 def run_pipeline(options: argparse.Namespace) -> bool:
     work_directory = options.work_directory.resolve()
     steps = build_steps(options)
@@ -759,9 +781,24 @@ def run_pipeline(options: argparse.Namespace) -> bool:
     workflow_deadlines: dict[str, float] = {}
     timed_out_workflows: set[str] = set()
     subspec_separator_printed = False
+    equivalence_pending = options.check_equivalence
+    equivalence_succeeded = True
+
+    def check_equivalence() -> None:
+        nonlocal equivalence_pending, equivalence_succeeded
+        if equivalence_pending:
+            equivalence_pending = False
+            # Publish completed/timeout states so partial outputs cannot pass.
+            benchmark_report.write()
+            equivalence_succeeded = run_subspec_equivalence(work_directory, options.threads)
+
     try:
         for step_index, step in enumerate(steps):
             workflow = WORKFLOW_BY_STEP.get(step.name)
+            if workflow == "FullSym":
+                # Also report incomplete comparisons when NoScope timed out.
+                # FullSym's deadline starts only after this check returns.
+                check_equivalence()
             if workflow in timed_out_workflows:
                 continue
             if (
@@ -822,12 +859,15 @@ def run_pipeline(options: argparse.Namespace) -> bool:
                     continue
                 return False
             _report_subspec_output(step, work_directory)
+            if step.name == "noscope_field":
+                check_equivalence()
             if (
                 step.name in SUBSPEC_OUTPUT_BY_FINAL_STEP
                 and step_index < len(steps) - 1
             ):
                 print(PIPELINE_SEPARATOR)
-        return True
+        check_equivalence()
+        return equivalence_succeeded
     finally:
         benchmark_report.write()
 

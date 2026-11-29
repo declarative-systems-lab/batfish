@@ -207,6 +207,10 @@ Bundled paper data are stored in:
 
 ## Timing Semantics
 
+The efficiency and scalability scripts also check SubSpec/SubSpec_NS field/line subspec equivalence and print the result immediately after SubSpec_NS.
+
+For example: `[!] Completed: SubSpec and SubSpec_NS Equivalence Check for 20 Devices (field/line subspecs PASS)` or `[✗] Failed: SubSpec and SubSpec_NS Equivalence Check (1 different or unverified)`.
+
 `step1.0` is the sum of:
 
 - Batfish dataplane simulation time
