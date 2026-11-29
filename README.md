@@ -67,6 +67,12 @@ workflows are:
   `4h`); accepts seconds or a compact duration such as `30m`, `2s`, or `4h30m2s`
 - `--internet2`: enable compatibility refinement for Internet2 SubSpec or
   NoScope runs
+- `--check-equivalence`: compare SubSpec/SubSpec_NS results after NoScope
+  completes (requires `--all`)
+- `--benchmark NAME`: set the benchmark label stored in `benchmark_time.csv`
+- `--property INDEX`: run only the specified property (1-based; default: all)
+- `--community`, `-c`: enable community subspecification
+- `--verbose`, `-v`: show complete Bazel and detailed SpecLens stage output
 - `--help`, `-h`: show all command-line options and exit
 
 Example:
