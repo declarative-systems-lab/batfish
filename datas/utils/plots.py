@@ -12,6 +12,7 @@ import pandas as pd
 from matplotlib.transforms import blended_transform_factory
 
 matplotlib.rcParams.update({
+    "font.serif": ["Times New Roman", "Times", "Liberation Serif", "DejaVu Serif"],
     "font.sans-serif": ["DejaVu Sans", "Arial", "SimHei"],
     "axes.unicode_minus": False,
     "pdf.fonttype": 42,
@@ -37,9 +38,9 @@ def _task_labels(ax, x, *, compact=False):
     trans = blended_transform_factory(ax.transData, ax.transAxes)
     for i, xi in enumerate(x):
         ax.text(xi, -0.03, f"Task {i + 1}", transform=trans, ha="center", va="top",
-                fontsize=tf, fontweight="500", fontname="Times New Roman")
+                fontsize=tf, fontweight="500", fontfamily="serif")
         ax.text(xi, -0.10, f"({DIFFICULTY[i]})", transform=trans, ha="center", va="top",
-                fontsize=df, fontweight="500", fontname="Times New Roman")
+                fontsize=df, fontweight="500", fontfamily="serif")
 
 
 def _draw_box(ax, series, positions, color, alpha, hatch=None, flier_alpha=1.0):
@@ -67,7 +68,7 @@ def _style_y(ax, *, compact=False):
     ax.tick_params(axis="y", labelsize=fs)
     for lb in ax.get_yticklabels():
         lb.set_fontweight("500")
-        lb.set_fontname("Times New Roman")
+        lb.set_fontfamily("serif")
 
 
 def _save(fig, stem: Path):
@@ -108,7 +109,7 @@ def _draw_accuracy_ax(ax, wo, wi, *, compact=False, ylabel=True):
     _draw_box(ax, wi, [xi + w / 2 for xi in x], COLOR_WI, 1.0, hatch="/")
     if ylabel:
         ax.set_ylabel("Accuracy (points)", fontsize=11 if compact else 26,
-                      fontweight="500", fontname="Times New Roman")
+                      fontweight="500", fontfamily="serif")
     ax.set_ylim(-0.2, 3.5)
     ax.set_yticks([0, 1, 2, 3])
     _task_labels(ax, x, compact=compact)
@@ -127,7 +128,7 @@ def _draw_time_ax(ax, wo_min, wi_min, *, compact=False, ylabel=True):
     _draw_box(ax, wi_min, [xi + w / 2 for xi in x], COLOR_WI, 1.0, hatch="/")
     if ylabel:
         ax.set_ylabel("Time (minutes)", fontsize=11 if compact else 26,
-                      fontweight="500", fontname="Times New Roman")
+                      fontweight="500", fontfamily="serif")
     ax.set_yticks([0, 5, 10, 15, 20, 25])
     ax.set_ylim(-1, 26)
     _task_labels(ax, x, compact=compact)
@@ -165,11 +166,11 @@ def _draw_sus_ax(ax, sus_plot_df, *, compact=False, ylabel=True):
     matplotlib.rcParams["hatch.linewidth"] = old
     if ylabel:
         ax.set_ylabel("Score(s)", fontsize=11 if compact else 26,
-                      fontweight="500", fontname="Times New Roman")
+                      fontweight="500", fontfamily="serif")
     xfs = 9 if compact else 22
     ax.set_xticks(x)
     ax.set_xticklabels(sus_plot_df["question"], rotation=45, ha="center",
-                       fontsize=xfs, fontweight="500", fontname="Times New Roman")
+                       fontsize=xfs, fontweight="500", fontfamily="serif")
     _style_y(ax, compact=compact)
     ax.set_ylim(0.5, 5.5)
     ax.set_xlim(x[0] - w - 0.1, x[-1] + w + 0.1)

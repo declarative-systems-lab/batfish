@@ -15,7 +15,7 @@ mpl.rcParams["pdf.fonttype"] = 42
 mpl.rcParams["ps.fonttype"] = 42
 plt.rcParams.update({
     "font.family": "serif",
-    "font.serif": ["Times New Roman", "DejaVu Serif", "serif"],
+    "font.serif": ["Times New Roman", "Times", "Liberation Serif", "DejaVu Serif"],
     "axes.labelsize": 13,
     "axes.titlesize": 14,
     "xtick.labelsize": 12,
