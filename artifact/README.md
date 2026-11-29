@@ -13,8 +13,10 @@ The paper results were collected on the following machine:
 - Operating system: Ubuntu 22.04.5 LTS (`x86_64`)
 - Python: 3.10.12
 - OpenJDK: 11.0.32
-- Bazel: 4.0.0
+- Bazel: 7.2.1
 - Z3: 4.14.0
+
+Build dependencies are declared in `WORKSPACE`; the repository does not track a `MODULE.bazel`.
 
 Runtime can vary across machines. The functional results and overall trends
 should remain consistent.
