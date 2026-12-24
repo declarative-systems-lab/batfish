@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build property-scoped and router-local SMT encodings.
 
-Each router slice contains all peers' best routes and export policies, then
-the local import policies, best-route selection, and final best route.
+A BGP slice includes peer exports toward this router, its import policies,
+and local best-route selection. Peer best routes remain boundary inputs.
 """
 
 import re
@@ -64,9 +64,11 @@ class RouterLocalEncodingBuilder:
         "OSPF_Redistributed",
         "OVERALL_BEST",
     )
-    _EXPORT_TOKENS = (
+    _BGP_EXPORT_TOKENS = (
         "_BGP_EXPORT",
         "_BGP_SINGLE-EXPORT",
+    )
+    _EXPORT_TOKENS = _BGP_EXPORT_TOKENS + (
         "_OSPF_EXPORT",
         "_OSPF_SINGLE-EXPORT",
     )
@@ -217,8 +219,9 @@ class RouterLocalEncodingBuilder:
             if self._should_remove_assertion(line):
                 continue
 
-            is_route_dependency = self._index_route_dependency(line)
-            if self._assign_assertion(line) or is_route_dependency:
+            assigned = self._assign_assertion(line)
+            is_route_dependency = self._index_route_dependency(line, assigned)
+            if assigned or is_route_dependency:
                 continue
             if self._index_supporting_dependencies(line):
                 continue
@@ -304,17 +307,18 @@ class RouterLocalEncodingBuilder:
             if variable.strip("|").startswith(router_prefixes)
         ]
         has_local_export = any(
-            "_BGP_EXPORT" in variable for variable in local_variables
+            token in variable
+            for variable in local_variables
+            for token in self._BGP_EXPORT_TOKENS
         )
         has_local_import = any(
             "_BGP_IMPORT" in variable for variable in local_variables
         )
         return has_local_export and not has_local_import
 
-    def _index_route_dependency(self, line: str) -> bool:
-        """Index route producers independently of router ownership."""
+    def _index_route_dependency(self, line: str, assigned: bool) -> bool:
+        """Index route producers for the dependency closure."""
         variables = extract_smt_symbolic_variables(line)
-        has_bgp_import = any("_BGP_IMPORT" in variable for variable in variables)
         dependency_variables = [
             variable
             for variable in variables
@@ -322,10 +326,10 @@ class RouterLocalEncodingBuilder:
         ]
         indexed = False
         for variable in dependency_variables:
-            # BGP EXPORT -> IMPORT assertions consume an exported route. They
-            # already belong to the receiving router and must not be pulled into
-            # another router merely because it references that export record.
-            if has_bgp_import and "_BGP_EXPORT" in variable:
+            # A local import or best-route equation consumes a peer export.
+            # Indexing it as a producer would pull this receiver's selection
+            # into every other receiver of a shared SINGLE-EXPORT.
+            if assigned and any(token in variable for token in self._BGP_EXPORT_TOKENS):
                 continue
             self.state.route_dependencies[variable].add(line)
             indexed = True
